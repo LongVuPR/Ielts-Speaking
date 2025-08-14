@@ -1,0 +1,128 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>IELTS Speaking Examiner</title>
+<style>
+  body { font-family: sans-serif; background: #f3f4f6; margin: 0; padding: 1rem; }
+  .container { max-width: 600px; margin: auto; background: white; padding: 1rem; border-radius: 8px; box-shadow: 0 2px 6px rgba(0,0,0,0.1); }
+  button { padding: 0.5rem 1rem; border: none; background: #2563eb; color: white; border-radius: 4px; cursor: pointer; margin: 0.25rem; }
+  button:disabled { background: #94a3b8; cursor: not-allowed; }
+  input, textarea { width: 100%; padding: 0.5rem; margin: 0.25rem 0 1rem 0; border: 1px solid #d1d5db; border-radius: 4px; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>IELTS Speaking Examiner</h1>
+  <div id="root"></div>
+</div>
+
+<!-- React via CDN -->
+<script src="https://unpkg.com/react@17/umd/react.production.min.js"></script>
+<script src="https://unpkg.com/react-dom@17/umd/react-dom.production.min.js"></script>
+
+<script>
+const e = React.createElement;
+
+function App() {
+  const [topics, setTopics] = React.useState([
+    { part: 1, title: '', questions: '' },
+    { part: 2, title: '', questions: '' },
+    { part: 3, title: '', questions: '' }
+  ]);
+  const [currentPart, setCurrentPart] = React.useState(0);
+  const [currentQuestionIndex, setCurrentQuestionIndex] = React.useState(0);
+  const [recording, setRecording] = React.useState(false);
+  const [score, setScore] = React.useState(null);
+  const [mediaRecorder, setMediaRecorder] = React.useState(null);
+  const [audioURL, setAudioURL] = React.useState(null);
+
+  function handleTopicChange(index, field, value) {
+    const newTopics = [...topics];
+    newTopics[index][field] = value;
+    setTopics(newTopics);
+  }
+
+  function startPart(index) {
+    setCurrentPart(index);
+    setCurrentQuestionIndex(0);
+    setScore(null);
+    setAudioURL(null);
+  }
+
+  function nextQuestion() {
+    const questionsArray = topics[currentPart].questions.split('\n').filter(q => q.trim() !== '');
+    if (currentQuestionIndex < questionsArray.length - 1) {
+      setCurrentQuestionIndex(currentQuestionIndex + 1);
+      setScore(null);
+      setAudioURL(null);
+    } else {
+      alert('Finished Part ' + (currentPart + 1));
+    }
+  }
+
+  function startRecording() {
+    navigator.mediaDevices.getUserMedia({ audio: true }).then(stream => {
+      const recorder = new MediaRecorder(stream);
+      const chunks = [];
+      recorder.ondataavailable = e => chunks.push(e.data);
+      recorder.onstop = () => {
+        const blob = new Blob(chunks, { type: 'audio/webm' });
+        const url = URL.createObjectURL(blob);
+        setAudioURL(url);
+        // Simulate scoring
+        const randomScore = (Math.random() * 3 + 5).toFixed(1); // 5.0 - 8.0
+        setScore(randomScore);
+      };
+      recorder.start();
+      setMediaRecorder(recorder);
+      setRecording(true);
+    }).catch(err => alert('Mic error: ' + err));
+  }
+
+  function stopRecording() {
+    if (mediaRecorder) {
+      mediaRecorder.stop();
+      setRecording(false);
+    }
+  }
+
+  return e('div', null,
+    e('h2', null, 'Enter Topics & Questions'),
+    topics.map((t, i) =>
+      e('div', { key: i },
+        e('h3', null, 'Part ' + (i+1)),
+        e('input', {
+          type: 'text',
+          placeholder: 'Topic Title',
+          value: t.title,
+          onChange: ev => handleTopicChange(i, 'title', ev.target.value)
+        }),
+        e('textarea', {
+          rows: 3,
+          placeholder: 'Enter each question on a new line',
+          value: t.questions,
+          onChange: ev => handleTopicChange(i, 'questions', ev.target.value)
+        }),
+        e('button', { onClick: () => startPart(i) }, 'Start Part ' + (i+1))
+      )
+    ),
+    e('hr'),
+    topics[currentPart].questions ? e('div', null,
+      e('h3', null, topics[currentPart].title || 'Part ' + (currentPart+1)),
+      e('p', null, topics[currentPart].questions.split('\n').filter(q => q.trim() !== '')[currentQuestionIndex] || ''),
+      recording ? e('button', { onClick: stopRecording }, 'Stop Recording') :
+                  e('button', { onClick: startRecording }, 'Record Answer'),
+      audioURL ? e('audio', { controls: true, src: audioURL }) : null,
+      score ? e('p', null, 'Score: ' + score) : null,
+      e('button', { onClick: nextQuestion }, 'Next Question')
+    ) : null
+  );
+}
+
+ReactDOM.render(e(App), document.getElementById('root'));
+</script>
+</body>
+</html>
